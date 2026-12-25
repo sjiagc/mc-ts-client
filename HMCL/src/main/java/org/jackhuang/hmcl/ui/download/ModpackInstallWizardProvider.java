@@ -17,10 +17,12 @@ import org.jackhuang.hmcl.ui.wizard.WizardController;
 import org.jackhuang.hmcl.ui.wizard.WizardProvider;
 import org.jackhuang.hmcl.util.SettingsMap;
 import org.jackhuang.hmcl.util.StringUtils;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Set;
 
 import static org.jackhuang.hmcl.util.i18n.I18n.i18n;
 
@@ -66,14 +68,15 @@ public final class ModpackInstallWizardProvider implements WizardProvider {
         hasSource = settings.containsKey(LocalModpackPage.MODPACK_FILE) || settings.containsKey(RemoteModpackPage.MODPACK_SERVER_MANIFEST);
     }
 
-    private Task<?> finishModpackInstallingAsync(SettingsMap settings) {
-        Path selected = settings.get(LocalModpackPage.MODPACK_FILE);
-        ServerModpackManifest serverModpackManifest = settings.get(RemoteModpackPage.MODPACK_SERVER_MANIFEST);
-        Modpack modpack = settings.get(LocalModpackPage.MODPACK_MANIFEST);
-        String name = settings.get(LocalModpackPage.MODPACK_NAME);
-        String iconUrl = settings.get(LocalModpackPage.MODPACK_ICON_URL);
+    /// Returns an install or update task for a local archive or remote manifest, or null if it cannot be created.
+    private @Nullable Task<?> finishModpackInstallingAsync(SettingsMap settings) {
+        @Nullable Path selected = settings.get(LocalModpackPage.MODPACK_FILE);
+        @Nullable ServerModpackManifest serverModpackManifest = settings.get(RemoteModpackPage.MODPACK_SERVER_MANIFEST);
+        @Nullable Modpack modpack = settings.get(LocalModpackPage.MODPACK_MANIFEST);
+        @Nullable String name = settings.get(LocalModpackPage.MODPACK_NAME);
+        @Nullable String iconUrl = settings.get(LocalModpackPage.MODPACK_ICON_URL);
         boolean isManuallyCreated = settings.getOrDefault(LocalModpackPage.MODPACK_MANUALLY_CREATED, false);
-        var excludedFiles = settings.get(LocalModpackPage.MODPACK_EXCLUDED_FILES);
+        @Nullable Set<String> excludedFiles = settings.get(LocalModpackPage.MODPACK_EXCLUDED_FILES);
 
         if (isManuallyCreated) {
             return ModpackHelper.getInstallManuallyCreatedModpackTask(selected, name);
@@ -84,10 +87,6 @@ public final class ModpackInstallWizardProvider implements WizardProvider {
         GameInstanceID instanceId = new GameInstanceID(name);
 
         if (updateVersion != null) {
-            if (selected == null) {
-                Controllers.dialog(i18n("modpack.unsupported"), i18n("message.error"), MessageType.ERROR);
-                return null;
-            }
             try {
                 if (serverModpackManifest != null) {
                     return ModpackHelper.getUpdateTask(repository, serverModpackManifest, instanceId, ModpackHelper.readModpackConfiguration(repository.getLayout().getModpackConfigurationFile(instanceId)));
